@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b4a">
+<title>Meu Bolso</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><img src="icone.svg" alt="" width="32" height="32"> Meu Bolso</div>
+  <button id="sair" class="link" hidden>Sair</button>
+</header>
+
+<main>
+  <!-- entrada -->
+  <section id="tela-entrada" class="cartao" hidden>
+    <h1>Os seus gastos, num lugar só</h1>
+    <p class="apagado">Entre com o seu e-mail e uma senha. Os seus gastos ficam só com você.</p>
+    <form id="form-entrada">
+      <label>E-mail <input type="email" id="email" autocomplete="email" required></label>
+      <label>Senha <input type="password" id="senha" autocomplete="current-password" minlength="6" required></label>
+      <div class="botoes">
+        <button type="submit" id="entrar">Entrar</button>
+        <button type="button" id="criar" class="secundario">Criar conta</button>
+      </div>
+    </form>
+    <p id="aviso-entrada" class="aviso" role="status"></p>
+  </section>
+
+  <!-- app -->
+  <section id="tela-app" hidden>
+    <div class="cartao destaque">
+      <div class="apagado" id="mes-rotulo">Este mês</div>
+      <div class="total" id="total-mes">R$ 0,00</div>
+      <div id="barras" class="barras"></div>
+    </div>
+
+    <div class="cartao">
+      <form id="form-assistente" class="assistente">
+        <input id="mensagem" placeholder="mercado 50 hoje · quanto gastei este mês?" autocomplete="off">
+        <button type="submit" aria-label="Enviar">Enviar</button>
+      </form>
+      <label class="foto">
+        <input type="file" id="foto" accept="image/*" capture="environment" hidden>
+        <span>📷 Foto do cupom</span>
+      </label>
+      <p id="resposta" class="resposta" role="status"></p>
+    </div>
+
+    <details class="cartao manual">
+      <summary>Lançar à mão</summary>
+      <form id="form-manual">
+        <label>Valor (R$) <input type="number" id="m-valor" min="0.01" step="0.01" inputmode="decimal" required></label>
+        <label>Onde ou com o quê <input id="m-descricao" maxlength="120" required></label>
+        <label>Categoria <select id="m-categoria"></select></label>
+        <label>Data <input type="date" id="m-data" required></label>
+        <button type="submit">Lançar</button>
+      </form>
+    </details>
+
+    <div class="cartao" id="cartao-resumo" hidden>
+      <div class="rotulo">Resumo da semana · automático</div>
+      <p id="resumo"></p>
+    </div>
+
+    <div class="cartao">
+      <div class="rotulo">Lançamentos do mês</div>
+      <ul id="lista" class="lista"></ul>
+      <p id="vazio" class="apagado">Nenhum gasto ainda. Escreva "mercado 50 hoje" ou mande a foto de um cupom.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="configuracao.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

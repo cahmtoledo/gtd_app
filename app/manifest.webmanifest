@@ -1,0 +1,9 @@
+{
+  "name": "Meu Bolso",
+  "short_name": "Meu Bolso",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#0f6b4a",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
