@@ -4,6 +4,7 @@ import { useContextoAtual } from '../hooks/useContextoAtual'
 import { Botao, Icone, Titulo, Vazio } from '../components/ui'
 import { ModalAcao } from '../components/Formularios'
 import { LinhaAcao } from '../components/LinhaAcao'
+import { areaDaAcao } from '../lib/areas'
 import { STATUS_ACAO, type Acao, type StatusAcao } from '../types'
 
 type Grupo = 0 | 1 | 2 | 3
@@ -29,16 +30,18 @@ export default function Acoes() {
     }
     const filtradas = acoes
       .filter((a) => !a.concluida_em && (!a.projeto_id || ativos.has(a.projeto_id)))
-      .filter((a) => !fArea || a.area_id === fArea)
+      .filter((a) => !fArea || areaDaAcao(a, projetos) === fArea)
       .filter((a) => !fProjeto || (fProjeto === '_nenhum' ? !a.projeto_id : a.projeto_id === fProjeto))
       .filter((a) => !fStatus || a.status === fStatus)
       .filter((a) => !fCtx || contextosDaAcao(a.id).includes(fCtx))
     const porGrupo: Record<Grupo, Acao[]> = { 0: [], 1: [], 2: [], 3: [] }
     for (const a of filtradas) porGrupo[grupoDe(a)].push(a)
-    const ordem = (x: Acao, y: Acao) => (x.inicio ?? x.created_at).localeCompare(y.inicio ?? y.created_at)
+    // Dentro de cada grupo: quem tem data mais próxima (prazo, dia ou horário agendado) vem primeiro
+    const chave = (x: Acao) => `${x.prazo ?? x.dia_agendado ?? x.inicio?.slice(0, 10) ?? '9999-12-31'}|${x.inicio ?? ''}|${x.created_at}`
+    const ordem = (x: Acao, y: Acao) => chave(x).localeCompare(chave(y))
     for (const g of [0, 1, 2, 3] as Grupo[]) porGrupo[g].sort(ordem)
     return porGrupo
-  }, [acoes, ativos, atual, fArea, fCtx, fProjeto, fStatus, contextosDaAcao])
+  }, [acoes, projetos, ativos, atual, fArea, fCtx, fProjeto, fStatus, contextosDaAcao])
 
   const total = grupos[0].length + grupos[1].length + grupos[2].length + grupos[3].length
   const filtrando = Boolean(fArea || fCtx || fProjeto || fStatus)

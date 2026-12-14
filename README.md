@@ -31,6 +31,11 @@ supabase/migrations/   schema documentado
 - O recorte dos blocos é calculado na hora de exibir: compromissos e ações agendadas têm precedência. Nada fragmentado é gravado.
 - O contador de ações concluídas é mantido por gatilho no banco, e o expurgo de 15 dias não apaga a contagem.
 - O fuso é sempre São Paulo, mesmo que o aparelho esteja em outro.
+- **Prazo** de uma ação é a data limite; **agendar** é marcar quando fazer (com horário, ou para o dia todo sem horário). São campos separados.
+- Prazos (de ações e projetos) ficam vermelhos a partir de 14 dias antes, com saturação crescente; vermelho escuro quando vencidos (`src/lib/prazo.ts`, com teste de contraste).
+- A área de uma ação é a do projeto, quando existe; senão a própria.
+- Ações delegadas têm "cobrar em": o app avisa ao abrir quando a data chega.
+- Captura aceita texto longo em Markdown; ao virar ação, projeto ou compromisso, a primeira linha vira título e o resto vira notas.
 - Fase 2: Google Agenda (OAuth, sincronização nos dois sentidos) e notificações push.
 
 ## Primeiro acesso

@@ -16,7 +16,7 @@ export interface AgendaCarregada {
   semConta?: boolean
 }
 
-const VAZIO: DadosAgenda = { template: [], diasPersonalizados: [], blocosDia: [], ocupacoes: [] }
+const VAZIO: DadosAgenda = { template: [], diasPersonalizados: [], blocosDia: [], ocupacoes: [], diaTodo: [] }
 
 /** Agenda da própria usuária entre as datas (inclusive). */
 export function useAgendaPropria(de: string, ate: string): AgendaCarregada & { recarregar: () => void } {
@@ -62,7 +62,10 @@ export function useAgendaPropria(de: string, ate: string): AgendaCarregada & { r
         ocupacoes.push({ id: a.id, titulo: a.titulo, tipo: 'acao', inicio, fim: a.fim ? Date.parse(a.fim) : inicio + HORA })
       }
     }
-    return { template, diasPersonalizados: dias, blocosDia: blocos, ocupacoes }
+    const diaTodo = acoes
+      .filter((a) => a.status === 'agendada' && !a.concluida_em && a.dia_agendado)
+      .map((a) => ({ id: a.id, titulo: a.titulo, dia: a.dia_agendado as string }))
+    return { template, diasPersonalizados: dias, blocosDia: blocos, ocupacoes, diaTodo }
   }, [template, dias, blocos, compromissos, acoes])
 
   const recarregar = useCallback(() => setTick((t) => t + 1), [])
@@ -98,7 +101,10 @@ export function useAgendaOutra(de: string, ate: string, ativo: boolean): AgendaC
         }),
       ]
       setEstado({
-        dados: { template: r.template, diasPersonalizados: r.dias_personalizados, blocosDia: r.blocos_dia, ocupacoes },
+        dados: {
+          template: r.template, diasPersonalizados: r.dias_personalizados, blocosDia: r.blocos_dia, ocupacoes,
+          diaTodo: (r.agendadas_dia ?? []).map((a) => ({ id: a.id, titulo: a.titulo, dia: a.dia })),
+        },
         contextos: r.contextos, compromissos: [], carregando: false, erro: null, somenteLeitura: true, nomeDona: r.nome,
       })
     })()

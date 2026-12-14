@@ -1,4 +1,4 @@
-import { blocosDoDia, ocupacoesDoDia, segmentosDoDia, type DadosAgenda, type Ocupacao } from '../lib/agenda'
+import { blocosDoDia, ocupacoesDoDia, segmentosDoDia, type DadosAgenda, type DiaTodo, type Ocupacao } from '../lib/agenda'
 import { fimDoDia, horaDe, inicioDoDia, MIN, hojeISO } from '../lib/datas'
 import type { Contexto } from '../types'
 
@@ -70,6 +70,29 @@ export function LinhaDoTempo({ dia, dados, contextos, compacta = false, aoClicar
         )}
       </div>
     </div>
+  )
+}
+
+/** Ações agendadas para o dia, sem horário: ficam numa faixa acima da linha do tempo. */
+export function FaixaDiaTodo({ dia, dados, compacta = false, aoClicar }: { dia: string; dados: DadosAgenda; compacta?: boolean; aoClicar?: (d: DiaTodo) => void }) {
+  const itens = dados.diaTodo.filter((d) => d.dia === dia)
+  if (itens.length === 0) return <div />
+  return (
+    <ul className="mb-1.5 space-y-1" style={{ marginLeft: compacta ? 0 : 44 }} aria-label="Ações do dia, sem horário">
+      {itens.map((d) => (
+        <li key={d.id}>
+          <button
+            type="button"
+            disabled={!aoClicar}
+            onClick={() => aoClicar?.(d)}
+            className="block w-full truncate rounded-md border border-petroleo-600 bg-petroleo-50 px-1.5 py-1 text-left text-xs font-semibold text-petroleo-700"
+            title={`${d.titulo} (dia todo)`}
+          >
+            {compacta ? d.titulo : `Dia todo · ${d.titulo}`}
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 

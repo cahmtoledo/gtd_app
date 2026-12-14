@@ -65,6 +65,7 @@ describe('segmentosDoDia', () => {
     diasPersonalizados: [],
     blocosDia: [],
     ocupacoes: [],
+    diaTodo: [],
   }
 
   it('usa o template do dia da semana', () => {

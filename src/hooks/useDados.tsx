@@ -11,8 +11,13 @@ export interface AcaoForm {
   area_id: string | null
   status: StatusAcao
   delegada_para: string
-  inicio: string // valor de datetime-local ("" quando não agendada)
+  inicio: string // valor de datetime-local ("" quando não agendada por horário)
   fim: string
+  tipo_agenda: 'horario' | 'dia'
+  dia: string // YYYY-MM-DD quando agendada para o dia, sem horário
+  prazo: string // data limite (diferente de agendamento)
+  cobrar_em: string // quando delegada: data para cobrar
+  notas: string
   contextos: string[]
 }
 
@@ -24,6 +29,7 @@ export interface ProjetoForm {
   fase: Fase | ''
   estagio: Estagio | ''
   lembrete_em: string
+  notas: string
 }
 
 export interface Fluxo { tipo: 'conclusao' | 'ativacao'; projetoId: string }
@@ -51,6 +57,8 @@ interface Dados {
 interface Api {
   adicionarCaptura: (texto: string) => Promise<void>
   removerCaptura: (id: string) => Promise<void>
+  atualizarCaptura: (id: string, texto: string) => Promise<void>
+  ajustarCobranca: (id: string, data: string | null) => Promise<void>
   salvarAcao: (form: AcaoForm, id?: string) => Promise<string>
   concluirAcao: (acao: Acao) => Promise<void>
   reabrirAcao: (id: string) => Promise<void>
@@ -153,12 +161,23 @@ export function DadosProvider({ userId, children }: { userId: string; children: 
         await ok(supabase.from('capturas').delete().eq('id', id))
         await recarregar()
       },
+      atualizarCaptura: async (id, texto) => {
+        await ok(supabase.from('capturas').update({ texto: texto.trim() }).eq('id', id))
+        await recarregar()
+      },
+      ajustarCobranca: async (id, data) => {
+        await ok(supabase.from('acoes').update({ cobrar_em: data }).eq('id', id))
+        await recarregar()
+      },
 
       salvarAcao: async (form, id) => {
         const agendada = form.status === 'agendada'
-        if (agendada && !form.inicio) throw new Error('Informe o dia e a hora para agendar.')
-        const inicio = agendada ? deInputLocal(form.inicio) : null
-        let fim = agendada && form.fim ? deInputLocal(form.fim) : agendada && inicio !== null ? inicio + HORA : null
+        const porDia = agendada && form.tipo_agenda === 'dia'
+        const porHorario = agendada && form.tipo_agenda === 'horario'
+        if (porHorario && !form.inicio) throw new Error('Informe o dia e a hora para agendar.')
+        if (porDia && !form.dia) throw new Error('Escolha o dia da ação.')
+        const inicio = porHorario ? deInputLocal(form.inicio) : null
+        let fim = porHorario && form.fim ? deInputLocal(form.fim) : inicio !== null ? inicio + HORA : null
         if (inicio !== null && fim !== null && fim <= inicio) fim = inicio + HORA
         const linha = {
           titulo: form.titulo.trim() || 'À definir',
@@ -166,8 +185,12 @@ export function DadosProvider({ userId, children }: { userId: string; children: 
           area_id: form.area_id,
           status: form.status,
           delegada_para: form.status === 'delegada' ? nuloSeVazio(form.delegada_para) : null,
+          cobrar_em: form.status === 'delegada' ? nuloSeVazio(form.cobrar_em) : null,
+          prazo: nuloSeVazio(form.prazo),
           inicio: inicio !== null ? new Date(inicio).toISOString() : null,
           fim: fim !== null ? new Date(fim).toISOString() : null,
+          dia_agendado: porDia ? form.dia : null,
+          notas: nuloSeVazio(form.notas),
         }
         let acaoId = id
         if (id) await ok(supabase.from('acoes').update(linha).eq('id', id))
@@ -199,6 +222,7 @@ export function DadosProvider({ userId, children }: { userId: string; children: 
           fase: form.situacao === 'ativo' ? nuloSeVazio(form.fase) : null,
           estagio: form.situacao === 'futuro' ? (nuloSeVazio(form.estagio) ?? 'Desejável') : null,
           lembrete_em: form.situacao === 'futuro' ? nuloSeVazio(form.lembrete_em) : null,
+          notas: nuloSeVazio(form.notas),
         }
         if (!linha.titulo) throw new Error('Dê um título ao projeto.')
         let projetoId = id

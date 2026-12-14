@@ -3,10 +3,10 @@ import { supabase } from '../lib/supabase'
 import { useDados } from '../hooks/useDados'
 import { useAgendaOutra, useAgendaPropria } from '../hooks/useAgenda'
 import { Abas, Botao, Carregando, Cartao, Erro, Icone, Titulo, Vazio } from '../components/ui'
-import { LinhaDoTempo } from '../components/LinhaDoTempo'
+import { FaixaDiaTodo, LinhaDoTempo } from '../components/LinhaDoTempo'
 import { AdicionarBloco, LinhaBloco } from '../components/EditorBlocos'
 import { ModalAcao, ModalCompromisso } from '../components/Formularios'
-import { blocosDoDia, type Ocupacao } from '../lib/agenda'
+import { blocosDoDia, type DiaTodo, type Ocupacao } from '../lib/agenda'
 import { cortarHora, diaSemana, formatarDiaExtenso, formatarDataCurta, hojeISO, inicioSemana, nomeDia, nomeDiaCurto, somarDias } from '../lib/datas'
 import type { Acao, Compromisso } from '../types'
 
@@ -38,6 +38,10 @@ export default function Calendario() {
     if (verOutra) return
     if (o.tipo === 'compromisso') setCompromissoEdit(propria.compromissos.find((c) => c.id === o.id) ?? null)
     else setAcaoEdit(acoes.find((a) => a.id === o.id) ?? null)
+  }
+
+  function clicarDiaTodo(d: DiaTodo) {
+    if (!verOutra) setAcaoEdit(acoes.find((a) => a.id === d.id) ?? null)
   }
 
   async function depoisDeEditar() {
@@ -80,20 +84,27 @@ export default function Calendario() {
         <Vazio titulo="A outra pessoa ainda não criou a conta">Quando ela entrar no app, a agenda aparece aqui.</Vazio>
       ) : visao === 'dia' ? (
         <>
+          <FaixaDiaTodo dia={dia} dados={agenda.dados} aoClicar={clicarDiaTodo} />
           <LinhaDoTempo dia={dia} dados={agenda.dados} contextos={agenda.contextos} aoClicarOcupacao={clicarOcupacao} />
           {!verOutra && <BlocosDoDia dia={dia} dados={propria.dados} contextos={contextos} template={template} aoMudar={invalidarAgenda} aoErro={setErro} />}
         </>
       ) : (
         <div className="-mx-4 overflow-x-auto px-4 pb-2">
-          <div className="grid min-w-[44rem] grid-cols-7 gap-1.5">
-            {Array.from({ length: 7 }, (_, i) => somarDias(de, i)).map((d) => (
-              <div key={d}>
-                <button type="button" onClick={() => { setDia(d); setVisao('dia') }} className={`mb-1 min-h-11 w-full rounded-lg text-center text-xs font-bold ${d === hojeISO() ? 'bg-petroleo-600 text-white' : 'bg-white text-tinta'}`}>
-                  {nomeDiaCurto(diaSemana(d))} {d.slice(8)}
-                </button>
-                <LinhaDoTempo dia={d} dados={agenda.dados} contextos={agenda.contextos} compacta aoClicarOcupacao={clicarOcupacao} />
-              </div>
-            ))}
+          <div className="grid min-w-[44rem] grid-cols-7 gap-x-1.5">
+            {(() => {
+              const dias = Array.from({ length: 7 }, (_, i) => somarDias(de, i))
+              return (
+                <>
+                  {dias.map((d) => (
+                    <button key={`c-${d}`} type="button" onClick={() => { setDia(d); setVisao('dia') }} className={`mb-1 min-h-11 w-full rounded-lg text-center text-xs font-bold ${d === hojeISO() ? 'bg-petroleo-600 text-white' : 'bg-white text-tinta'}`}>
+                      {nomeDiaCurto(diaSemana(d))} {d.slice(8)}
+                    </button>
+                  ))}
+                  {dias.map((d) => <FaixaDiaTodo key={`f-${d}`} dia={d} dados={agenda.dados} compacta aoClicar={clicarDiaTodo} />)}
+                  {dias.map((d) => <LinhaDoTempo key={`l-${d}`} dia={d} dados={agenda.dados} contextos={agenda.contextos} compacta aoClicarOcupacao={clicarOcupacao} />)}
+                </>
+              )
+            })()}
           </div>
         </div>
       )}

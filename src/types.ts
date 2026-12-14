@@ -28,6 +28,7 @@ export interface Projeto {
   lembrete_em: string | null
   iniciado_em: string
   concluido_em: string | null
+  notas: string | null
 }
 
 export interface Acao {
@@ -41,6 +42,10 @@ export interface Acao {
   fim: string | null
   concluida_em: string | null
   created_at: string
+  prazo: string | null
+  cobrar_em: string | null
+  dia_agendado: string | null
+  notas: string | null
 }
 
 export interface AcaoContexto { acao_id: string; contexto_id: string }
@@ -58,4 +63,5 @@ export interface AgendaOutraResposta {
   blocos_dia: BlocoDia[]
   compromissos: { id: string; titulo: string; inicio: string; fim: string }[]
   agendadas: { id: string; titulo: string; inicio: string; fim: string | null }[]
+  agendadas_dia: { id: string; titulo: string; dia: string }[]
 }

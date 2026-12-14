@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { supabase, mensagemErro } from '../lib/supabase'
 import { Botao, Campo, Erro, Modal } from './ui'
 import { useDados, type AcaoForm, type ProjetoForm } from '../hooks/useDados'
-import { deInputLocal, HORA, paraInputLocal } from '../lib/datas'
+import { deInputLocal, HORA, hojeISO, paraInputLocal } from '../lib/datas'
 import { ESTAGIOS, FASES, STATUS_ACAO, type Acao, type Compromisso, type Projeto } from '../types'
 
 function proximaHoraCheia(): string {
@@ -23,31 +23,48 @@ interface FormAcaoProps {
   esconderExcluir?: boolean
 }
 
+export function acaoFormVazio(parcial: Partial<AcaoForm> = {}): AcaoForm {
+  return {
+    titulo: '', projeto_id: null, area_id: null, status: 'livre', delegada_para: '', inicio: '', fim: '',
+    tipo_agenda: 'horario', dia: '', prazo: '', cobrar_em: '', notas: '', contextos: [], ...parcial,
+  }
+}
+
 export function FormAcao({ acao, inicial, projetoFixo, rotuloSalvar = 'Salvar', aoSalvar, aoCancelar, extras, esconderExcluir }: FormAcaoProps) {
   const { areas, contextos, projetos, api, contextosDaAcao } = useDados()
-  const [f, setF] = useState<AcaoForm>(() => ({
-    titulo: acao?.titulo ?? '',
-    projeto_id: projetoFixo ?? acao?.projeto_id ?? null,
-    area_id: acao?.area_id ?? null,
-    status: acao?.status ?? 'livre',
-    delegada_para: acao?.delegada_para ?? '',
-    inicio: acao?.inicio ? paraInputLocal(Date.parse(acao.inicio)) : '',
-    fim: acao?.fim ? paraInputLocal(Date.parse(acao.fim)) : '',
-    contextos: acao ? contextosDaAcao(acao.id) : [],
-    ...inicial,
-  }))
+  const [f, setF] = useState<AcaoForm>(() =>
+    acaoFormVazio({
+      titulo: acao?.titulo ?? '',
+      projeto_id: projetoFixo ?? acao?.projeto_id ?? null,
+      area_id: acao?.area_id ?? null,
+      status: acao?.status ?? 'livre',
+      delegada_para: acao?.delegada_para ?? '',
+      inicio: acao?.inicio ? paraInputLocal(Date.parse(acao.inicio)) : '',
+      fim: acao?.fim ? paraInputLocal(Date.parse(acao.fim)) : '',
+      tipo_agenda: acao?.dia_agendado ? 'dia' : 'horario',
+      dia: acao?.dia_agendado ?? '',
+      prazo: acao?.prazo ?? '',
+      cobrar_em: acao?.cobrar_em ?? '',
+      notas: acao?.notas ?? '',
+      contextos: acao ? contextosDaAcao(acao.id) : [],
+      ...inicial,
+    }),
+  )
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
   const set = <K extends keyof AcaoForm>(k: K, v: AcaoForm[K]) => setF((x) => ({ ...x, [k]: v }))
 
   const projetosAtivos = projetos.filter((p) => p.situacao === 'ativo')
+  const projetoSel = projetos.find((p) => p.id === f.projeto_id)
+  const areaDoProjeto = projetoSel?.area_id ?? null
+  const nomeAreaDoProjeto = areas.find((a) => a.id === areaDoProjeto)?.nome
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
     setSalvando(true)
     setErro(null)
     try {
-      const id = await api.salvarAcao(f, acao?.id)
+      const id = await api.salvarAcao({ ...f, area_id: areaDoProjeto ?? f.area_id }, acao?.id)
       aoSalvar(id)
     } catch (err) {
       setErro(mensagemErro(err))
@@ -66,10 +83,21 @@ export function FormAcao({ acao, inicial, projetoFixo, rotuloSalvar = 'Salvar', 
   }
 
   function mudarStatus(status: AcaoForm['status']) {
-    setF((x) => {
-      const inicio = status === 'agendada' && !x.inicio ? proximaHoraCheia() : x.inicio
-      return { ...x, status, inicio }
-    })
+    setF((x) => ({
+      ...x,
+      status,
+      inicio: status === 'agendada' && x.tipo_agenda === 'horario' && !x.inicio ? proximaHoraCheia() : x.inicio,
+      dia: status === 'agendada' && x.tipo_agenda === 'dia' && !x.dia ? hojeISO() : x.dia,
+    }))
+  }
+
+  function mudarTipoAgenda(tipo: AcaoForm['tipo_agenda']) {
+    setF((x) => ({
+      ...x,
+      tipo_agenda: tipo,
+      inicio: tipo === 'horario' && !x.inicio ? proximaHoraCheia() : x.inicio,
+      dia: tipo === 'dia' && !x.dia ? (x.inicio ? x.inicio.slice(0, 10) : hojeISO()) : x.dia,
+    }))
   }
 
   return (
@@ -110,29 +138,69 @@ export function FormAcao({ acao, inicial, projetoFixo, rotuloSalvar = 'Salvar', 
             {STATUS_ACAO.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
           </select>
         </Campo>
-        <Campo rotulo="Área da vida">
-          <select className="campo" value={f.area_id ?? ''} onChange={(e) => set('area_id', e.target.value || null)}>
-            <option value="">Sem área</option>
-            {areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-          </select>
-        </Campo>
+        {areaDoProjeto ? (
+          <div>
+            <span className="rotulo">Área da vida</span>
+            <p className="flex min-h-11 items-center rounded-xl border border-linha bg-white/60 px-3 text-suave">
+              {nomeAreaDoProjeto ?? 'Do projeto'} <span className="ml-2 text-xs">(do projeto)</span>
+            </p>
+          </div>
+        ) : (
+          <Campo rotulo="Área da vida">
+            <select className="campo" value={f.area_id ?? ''} onChange={(e) => set('area_id', e.target.value || null)}>
+              <option value="">Sem área</option>
+              {areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+            </select>
+          </Campo>
+        )}
       </div>
 
       {f.status === 'delegada' && (
-        <Campo rotulo="Delegada para">
-          <input className="campo" value={f.delegada_para} onChange={(e) => set('delegada_para', e.target.value)} placeholder="Quem vai fazer?" />
-        </Campo>
-      )}
-      {f.status === 'agendada' && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Começa em">
-            <input type="datetime-local" className="campo" value={f.inicio} onChange={(e) => set('inicio', e.target.value)} required />
+          <Campo rotulo="Delegada para">
+            <input className="campo" value={f.delegada_para} onChange={(e) => set('delegada_para', e.target.value)} placeholder="Quem vai fazer?" />
           </Campo>
-          <Campo rotulo="Termina em" dica="Se vazio, dura 1 hora.">
-            <input type="datetime-local" className="campo" value={f.fim} onChange={(e) => set('fim', e.target.value)} />
+          <Campo rotulo="Cobrar em" dica="Avisamos ao abrir o app nessa data.">
+            <input type="date" className="campo" value={f.cobrar_em} onChange={(e) => set('cobrar_em', e.target.value)} />
           </Campo>
         </div>
       )}
+
+      {f.status === 'agendada' && (
+        <div className="space-y-3 rounded-2xl bg-petroleo-50 p-3">
+          <div className="inline-flex rounded-xl bg-white p-1" role="group" aria-label="Tipo de agendamento">
+            {([['horario', 'Com horário'], ['dia', 'Dia todo (sem horário)']] as const).map(([valor, rotulo]) => (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={f.tipo_agenda === valor}
+                onClick={() => mudarTipoAgenda(valor)}
+                className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${f.tipo_agenda === valor ? 'bg-petroleo-600 text-white' : 'text-suave'}`}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+          {f.tipo_agenda === 'horario' ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo rotulo="Começa em">
+                <input type="datetime-local" className="campo" value={f.inicio} onChange={(e) => set('inicio', e.target.value)} required />
+              </Campo>
+              <Campo rotulo="Termina em" dica="Se vazio, dura 1 hora.">
+                <input type="datetime-local" className="campo" value={f.fim} onChange={(e) => set('fim', e.target.value)} />
+              </Campo>
+            </div>
+          ) : (
+            <Campo rotulo="Dia" dica="Aparece no dia, sem ocupar um horário nem recortar seus blocos de contexto.">
+              <input type="date" className="campo" value={f.dia} onChange={(e) => set('dia', e.target.value)} required />
+            </Campo>
+          )}
+        </div>
+      )}
+
+      <Campo rotulo="Prazo" dica="Data limite. É diferente de agendar: não marca dia nem hora para fazer.">
+        <input type="date" className="campo" value={f.prazo} onChange={(e) => set('prazo', e.target.value)} />
+      </Campo>
 
       {!projetoFixo && (
         <Campo rotulo="Projeto">
@@ -142,6 +210,11 @@ export function FormAcao({ acao, inicial, projetoFixo, rotuloSalvar = 'Salvar', 
           </select>
         </Campo>
       )}
+
+      <details open={f.notas.trim() !== ''}>
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-petroleo-700">Notas (aceita Markdown)</summary>
+        <textarea className="campo font-mono text-sm" rows={5} value={f.notas} onChange={(e) => set('notas', e.target.value)} aria-label="Notas" />
+      </details>
 
       {erro && <Erro texto={erro} />}
 
@@ -175,24 +248,26 @@ export function ModalAcao({ aberto, aoFechar, acao, inicial, projetoFixo, aoSalv
 
 // ---------- Projeto ----------
 
-export function ModalProjeto({ aberto, aoFechar, projeto, tituloInicial, situacaoInicial = 'ativo', aoSalvar }: {
+export function ModalProjeto({ aberto, aoFechar, projeto, tituloInicial, notasInicial, situacaoInicial = 'ativo', aoSalvar }: {
   aberto: boolean
   aoFechar: () => void
   projeto?: Projeto
   tituloInicial?: string
+  notasInicial?: string
   situacaoInicial?: 'ativo' | 'futuro'
   aoSalvar?: (id: string, situacao: 'ativo' | 'futuro', novo: boolean) => void
 }) {
   return (
     <Modal titulo={projeto ? 'Editar projeto' : 'Novo projeto'} aberto={aberto} aoFechar={aoFechar}>
-      <FormProjeto projeto={projeto} tituloInicial={tituloInicial} situacaoInicial={situacaoInicial} aoSalvar={aoSalvar} aoFechar={aoFechar} />
+      <FormProjeto projeto={projeto} tituloInicial={tituloInicial} notasInicial={notasInicial} situacaoInicial={situacaoInicial} aoSalvar={aoSalvar} aoFechar={aoFechar} />
     </Modal>
   )
 }
 
-function FormProjeto({ projeto, tituloInicial, situacaoInicial, aoSalvar, aoFechar }: {
+function FormProjeto({ projeto, tituloInicial, notasInicial, situacaoInicial, aoSalvar, aoFechar }: {
   projeto?: Projeto
   tituloInicial?: string
+  notasInicial?: string
   situacaoInicial: 'ativo' | 'futuro'
   aoSalvar?: (id: string, situacao: 'ativo' | 'futuro', novo: boolean) => void
   aoFechar: () => void
@@ -206,6 +281,7 @@ function FormProjeto({ projeto, tituloInicial, situacaoInicial, aoSalvar, aoFech
     fase: projeto?.fase ?? '',
     estagio: projeto?.estagio ?? '',
     lembrete_em: projeto?.lembrete_em ?? '',
+    notas: projeto?.notas ?? notasInicial ?? '',
   })
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
@@ -282,6 +358,11 @@ function FormProjeto({ projeto, tituloInicial, situacaoInicial, aoSalvar, aoFech
         </div>
       )}
 
+      <details open={f.notas.trim() !== ''}>
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-petroleo-700">Notas (aceita Markdown)</summary>
+        <textarea className="campo font-mono text-sm" rows={5} value={f.notas} onChange={(e) => set('notas', e.target.value)} aria-label="Notas do projeto" />
+      </details>
+
       {erro && <Erro texto={erro} />}
       <div className="flex gap-2">
         <Botao type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar projeto'}</Botao>
@@ -293,25 +374,25 @@ function FormProjeto({ projeto, tituloInicial, situacaoInicial, aoSalvar, aoFech
 
 // ---------- Compromisso ----------
 
-export function ModalCompromisso({ aberto, aoFechar, compromisso, tituloInicial, diaInicial, aoSalvar }: {
-  aberto: boolean; aoFechar: () => void; compromisso?: Compromisso; tituloInicial?: string; diaInicial?: string; aoSalvar?: () => void
+export function ModalCompromisso({ aberto, aoFechar, compromisso, tituloInicial, notasInicial, diaInicial, aoSalvar }: {
+  aberto: boolean; aoFechar: () => void; compromisso?: Compromisso; tituloInicial?: string; notasInicial?: string; diaInicial?: string; aoSalvar?: () => void
 }) {
   return (
     <Modal titulo={compromisso ? 'Editar compromisso' : 'Novo compromisso'} aberto={aberto} aoFechar={aoFechar}>
-      <FormCompromisso compromisso={compromisso} tituloInicial={tituloInicial} diaInicial={diaInicial} aoSalvar={aoSalvar} aoFechar={aoFechar} />
+      <FormCompromisso compromisso={compromisso} tituloInicial={tituloInicial} notasInicial={notasInicial} diaInicial={diaInicial} aoSalvar={aoSalvar} aoFechar={aoFechar} />
     </Modal>
   )
 }
 
-function FormCompromisso({ compromisso, tituloInicial, diaInicial, aoSalvar, aoFechar }: {
-  compromisso?: Compromisso; tituloInicial?: string; diaInicial?: string; aoSalvar?: () => void; aoFechar: () => void
+function FormCompromisso({ compromisso, tituloInicial, notasInicial, diaInicial, aoSalvar, aoFechar }: {
+  compromisso?: Compromisso; tituloInicial?: string; notasInicial?: string; diaInicial?: string; aoSalvar?: () => void; aoFechar: () => void
 }) {
   const { invalidarAgenda } = useDados()
   const padraoInicio = diaInicial ? `${diaInicial}T09:00` : proximaHoraCheia()
   const [titulo, setTitulo] = useState(compromisso?.titulo ?? tituloInicial ?? '')
   const [inicio, setInicio] = useState(compromisso ? paraInputLocal(Date.parse(compromisso.inicio)) : padraoInicio)
   const [fim, setFim] = useState(compromisso ? paraInputLocal(Date.parse(compromisso.fim)) : paraInputLocal(deInputLocal(padraoInicio) + HORA))
-  const [notas, setNotas] = useState(compromisso?.notas ?? '')
+  const [notas, setNotas] = useState(compromisso?.notas ?? notasInicial ?? '')
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
 

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDados } from '../hooks/useDados'
 import { Botao, Chip, Icone, Modal } from './ui'
-import { FormAcao } from './Formularios'
+import { ChipPrazo } from './ChipPrazo'
+import { FormAcao, acaoFormVazio } from './Formularios'
 import { diasEntre, formatarDataCurta, hojeISO, somarDias } from '../lib/datas'
 import { mensagemErro } from '../lib/supabase'
 
@@ -17,7 +18,7 @@ export function FluxoProjeto() {
 
   async function salvarADefinir() {
     try {
-      await api.salvarAcao({ titulo: '', projeto_id: projeto!.id, area_id: null, status: 'livre', delegada_para: '', inicio: '', fim: '', contextos: [] })
+      await api.salvarAcao(acaoFormVazio({ projeto_id: projeto!.id, area_id: projeto!.area_id }))
       fechar()
     } catch (e) { setErro(mensagemErro(e)) }
   }
@@ -63,9 +64,9 @@ function gravarIgnorados(hoje: string, ids: string[]) {
   try { localStorage.setItem(chaveIgnorar(hoje), JSON.stringify(ids)) } catch { /* armazenamento indisponível: segue sem lembrar */ }
 }
 
-/** Alerta ao abrir o app: projetos futuros perto do prazo ou com lembrete vencido. */
+/** Avisos ao abrir o app: projetos para depois perto da data e cobranças de ações delegadas. */
 export function AlertasFuturos() {
-  const { projetos, api, setFluxo, carregando } = useDados()
+  const { projetos, acoes, api, setFluxo, carregando } = useDados()
   const hoje = hojeISO()
   const [ignorados, setIgnorados] = useState<string[]>(() => lerIgnorados(hoje))
   const [aberto, setAberto] = useState(true)
@@ -81,8 +82,19 @@ export function AlertasFuturos() {
     [projetos, ignorados, hoje],
   )
 
-  useEffect(() => { if (alertas.length === 0) setAberto(true) }, [alertas.length])
-  if (carregando || alertas.length === 0) return null
+  const cobrancas = useMemo(
+    () =>
+      acoes.filter(
+        (a) =>
+          a.status === 'delegada' && !a.concluida_em && a.cobrar_em !== null && a.cobrar_em <= hoje &&
+          !ignorados.includes(a.id) && (!a.projeto_id || projetos.find((p) => p.id === a.projeto_id)?.situacao === 'ativo'),
+      ),
+    [acoes, projetos, ignorados, hoje],
+  )
+
+  const total = alertas.length + cobrancas.length
+  useEffect(() => { if (total === 0) setAberto(true) }, [total])
+  if (carregando || total === 0) return null
 
   const ignorar = (id: string) => {
     const novos = [...ignorados, id]
@@ -100,32 +112,57 @@ export function AlertasFuturos() {
     ignorar(id)
   }
 
+  async function cobrarDepois(id: string) {
+    await api.ajustarCobranca(id, somarDias(hoje, 3))
+    ignorar(id)
+  }
+
   return (
-    <Modal titulo="Hora de ativar?" aberto={aberto} aoFechar={() => setAberto(false)}>
-      <p className="mb-4 text-sm text-suave">Estes projetos para depois estão chegando perto da data.</p>
-      <ul className="space-y-3">
-        {alertas.map((p) => {
-          const dias = p.prazo ? diasEntre(hoje, p.prazo) : null
-          return (
-            <li key={p.id} className="rounded-2xl border border-linha bg-white p-3">
-              <p className="font-semibold">{p.titulo}</p>
-              <div className="mt-1 flex flex-wrap gap-2">
-                {p.prazo && dias !== null && (
-                  <Chip className="!bg-ambar-50 !text-ambar-700">
-                    Prazo {formatarDataCurta(p.prazo)} · {dias < 0 ? `venceu há ${-dias} d` : dias === 0 ? 'é hoje' : `faltam ${dias} d`}
-                  </Chip>
-                )}
-                {p.lembrete_em && p.lembrete_em <= hoje && <Chip className="!bg-ambar-50 !text-ambar-700">Lembrete de {formatarDataCurta(p.lembrete_em)}</Chip>}
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Botao onClick={() => ativar(p.id)}>Ativar agora</Botao>
-                <Botao variante="secundario" onClick={() => adiar(p.id)}>Lembrar em 7 dias</Botao>
-                <Botao variante="fantasma" onClick={() => ignorar(p.id)}>Ignorar hoje</Botao>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+    <Modal titulo="Para olhar hoje" aberto={aberto} aoFechar={() => setAberto(false)}>
+      {cobrancas.length > 0 && (
+        <section className="mb-5">
+          <h3 className="mb-2 text-sm font-semibold text-suave">Hora de cobrar</h3>
+          <ul className="space-y-3">
+            {cobrancas.map((a) => (
+              <li key={a.id} className="rounded-2xl border border-linha bg-white p-3">
+                <p className="font-semibold">{a.titulo}</p>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <Chip className="!bg-ambar-50 !text-ambar-700">Delegada{a.delegada_para ? ` para ${a.delegada_para}` : ''}</Chip>
+                  <Chip className="!bg-ambar-50 !text-ambar-700">Cobrar em {formatarDataCurta(a.cobrar_em as string)}</Chip>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Botao variante="secundario" onClick={() => cobrarDepois(a.id)}>Já cobrei: lembrar em 3 dias</Botao>
+                  <Botao variante="fantasma" onClick={() => ignorar(a.id)}>Ignorar hoje</Botao>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {alertas.length > 0 && (
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-suave">Projetos para depois chegando perto da data</h3>
+          <ul className="space-y-3">
+            {alertas.map((p) => {
+              const dias = p.prazo ? diasEntre(hoje, p.prazo) : null
+              return (
+                <li key={p.id} className="rounded-2xl border border-linha bg-white p-3">
+                  <p className="font-semibold">{p.titulo}</p>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {p.prazo && dias !== null && <ChipPrazo prazo={p.prazo} />}
+                    {p.lembrete_em && p.lembrete_em <= hoje && <Chip className="!bg-ambar-50 !text-ambar-700">Lembrete de {formatarDataCurta(p.lembrete_em)}</Chip>}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Botao onClick={() => ativar(p.id)}>Ativar agora</Botao>
+                    <Botao variante="secundario" onClick={() => adiar(p.id)}>Lembrar em 7 dias</Botao>
+                    <Botao variante="fantasma" onClick={() => ignorar(p.id)}>Ignorar hoje</Botao>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
     </Modal>
   )
 }

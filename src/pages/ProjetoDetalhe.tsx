@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDados } from '../hooks/useDados'
-import { Botao, Chip, Icone, Titulo, Vazio, Erro } from '../components/ui'
+import { Botao, Cartao, Chip, Icone, Titulo, Vazio, Erro } from '../components/ui'
 import { ModalAcao, ModalProjeto } from '../components/Formularios'
 import { LinhaAcao } from '../components/LinhaAcao'
+import { ChipPrazo } from '../components/ChipPrazo'
+import { Markdown } from '../components/Markdown'
 import { formatarData } from '../lib/datas'
 import { mensagemErro } from '../lib/supabase'
 import type { Acao } from '../types'
@@ -50,10 +52,12 @@ export default function ProjetoDetalhe() {
         {area && <Chip>{area.nome}</Chip>}
         {projeto.fase && <Chip>{projeto.fase}</Chip>}
         {projeto.estagio && <Chip>{projeto.estagio}</Chip>}
-        {projeto.prazo && <Chip>Prazo {formatarData(projeto.prazo)}</Chip>}
+        {projeto.prazo && (projeto.situacao === 'concluido' ? <Chip>Prazo {formatarData(projeto.prazo)}</Chip> : <ChipPrazo prazo={projeto.prazo} />)}
         {projeto.lembrete_em && <Chip>Lembrar em {formatarData(projeto.lembrete_em)}</Chip>}
         {projeto.situacao === 'concluido' && <Chip className="!bg-petroleo-50 !text-petroleo-700">Concluído</Chip>}
       </div>
+
+      {projeto.notas && <Cartao className="mb-5"><Markdown texto={projeto.notas} /></Cartao>}
 
       {erro && <div className="mb-4"><Erro texto={erro} /></div>}
 

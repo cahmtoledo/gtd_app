@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useDados } from '../hooks/useDados'
 import { Chip, Icone } from './ui'
-import { formatarDataHora, formatarDataCurta, horaDe } from '../lib/datas'
+import { ChipPrazo } from './ChipPrazo'
+import { areaDaAcao } from '../lib/areas'
+import { formatarDataCurta, formatarDataHora, horaDe, hojeISO } from '../lib/datas'
 import type { Acao } from '../types'
 
 export function useConcluirAcao() {
@@ -19,7 +21,9 @@ export function LinhaAcao({ acao, aoEditar, mostrarProjeto = true }: { acao: Aca
   const [concluindo, setConcluindo] = useState(false)
 
   const projeto = projetos.find((p) => p.id === acao.projeto_id)
-  const area = areas.find((a) => a.id === acao.area_id)
+  const area = areas.find((a) => a.id === areaDaAcao(acao, projetos))
+  const hoje = hojeISO()
+  const cobrancaVencida = acao.status === 'delegada' && acao.cobrar_em !== null && acao.cobrar_em <= hoje
   const ctx = contextosDaAcao(acao.id).map((id) => contextos.find((c) => c.id === id)).filter((c) => c !== undefined)
   const pronta = acao.titulo === 'À definir'
 
@@ -49,12 +53,21 @@ export function LinhaAcao({ acao, aoEditar, mostrarProjeto = true }: { acao: Aca
               {formatarDataHora(Date.parse(acao.inicio))}{acao.fim ? `–${horaDe(Date.parse(acao.fim))}` : ''}
             </Chip>
           )}
+          {acao.status === 'agendada' && acao.dia_agendado && (
+            <Chip className="!bg-petroleo-50 !text-petroleo-700">{formatarDataCurta(acao.dia_agendado)} · sem horário</Chip>
+          )}
           {acao.status === 'delegada' && <Chip className="!bg-ambar-50 !text-ambar-700">Delegada{acao.delegada_para ? ` para ${acao.delegada_para}` : ''}</Chip>}
+          {acao.status === 'delegada' && acao.cobrar_em && (
+            <Chip className={cobrancaVencida ? '!bg-ambar-700 !text-white' : '!bg-ambar-50 !text-ambar-700'}>
+              Cobrar em {formatarDataCurta(acao.cobrar_em)}{cobrancaVencida ? ' · já pode cobrar' : ''}
+            </Chip>
+          )}
+          {acao.prazo && <ChipPrazo prazo={acao.prazo} />}
           {acao.status === 'bloqueada' && <Chip className="!bg-perigo-50 !text-perigo-600">Bloqueada</Chip>}
           {ctx.map((c) => <Chip key={c.id} cor={c.cor}>{c.nome}</Chip>)}
           {mostrarProjeto && projeto && <Chip>{projeto.titulo}</Chip>}
           {area && <Chip>{area.nome}</Chip>}
-          {projeto?.prazo && <Chip>Prazo do projeto {formatarDataCurta(projeto.prazo)}</Chip>}
+          {projeto?.prazo && <ChipPrazo prazo={projeto.prazo} rotulo="Prazo do projeto" />}
         </div>
       </button>
     </li>

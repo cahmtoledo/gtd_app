@@ -11,11 +11,15 @@ export interface Ocupacao extends Intervalo {
   tipo: 'compromisso' | 'acao'
 }
 
+/** Ação agendada para um dia, sem horário definido (não recorta blocos de contexto). */
+export interface DiaTodo { id: string; titulo: string; dia: string }
+
 export interface DadosAgenda {
   template: { id: string; dia_semana: number; hora_inicio: string; hora_fim: string; contexto_id: string }[]
   diasPersonalizados: string[]
   blocosDia: { id: string; data: string; hora_inicio: string; hora_fim: string; contexto_id: string }[]
   ocupacoes: Ocupacao[]
+  diaTodo: DiaTodo[]
 }
 
 /** Remove de cada bloco os trechos cobertos por intervalos ocupados (divide ao meio quando preciso). */

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useDados } from '../hooks/useDados'
 import { Abas, Botao, Chip, Icone, Titulo, Vazio } from '../components/ui'
 import { ModalProjeto } from '../components/Formularios'
-import { formatarData, diasEntre, hojeISO } from '../lib/datas'
+import { ChipPrazo } from '../components/ChipPrazo'
+import { formatarData } from '../lib/datas'
 
 export default function Projetos() {
   const { projetos, acoes, areas, api, setFluxo } = useDados()
@@ -12,7 +13,6 @@ export default function Projetos() {
 
   const lista = useMemo(() => projetos.filter((p) => p.situacao === aba), [projetos, aba])
   const abertas = (id: string) => acoes.filter((a) => a.projeto_id === id && !a.concluida_em).length
-  const hoje = hojeISO()
 
   async function ativar(id: string) {
     await api.ativarProjeto(id)
@@ -41,9 +41,7 @@ export default function Projetos() {
                     {area && <Chip>{area.nome}</Chip>}
                     {p.fase && <Chip>{p.fase}</Chip>}
                     {p.estagio && <Chip>{p.estagio}</Chip>}
-                    {p.prazo && (
-                      <Chip className={diasEntre(hoje, p.prazo) < 14 ? '!bg-ambar-50 !text-ambar-700' : ''}>Prazo {formatarData(p.prazo)}</Chip>
-                    )}
+                    {p.prazo && <ChipPrazo prazo={p.prazo} />}
                     {p.lembrete_em && <Chip>Lembrar em {formatarData(p.lembrete_em)}</Chip>}
                     {p.situacao === 'ativo' && (n === 0
                       ? <Chip className="!bg-ambar-50 !text-ambar-700">Sem próxima ação</Chip>
